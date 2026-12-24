@@ -30,9 +30,9 @@
     }
     #hud {
       position: fixed;
-      top: 12px;
-      left: 12px;
-      right: 12px;
+      top: 10px;
+      left: 10px;
+      right: 10px;
       display: flex;
       flex-direction: column;
       gap: 6px;
@@ -43,10 +43,10 @@
       background: rgba(20, 12, 8, 0.82);
       border: 1px solid rgba(255, 130, 67, 0.45);
       border-radius: 12px;
-      padding: 9px 12px;
+      padding: 8px 11px;
     }
     #order-title {
-      font-size: 16px;
+      font-size: 15px;
       font-weight: 700;
       color: #ffb36b;
     }
@@ -67,10 +67,10 @@
       background: rgba(20, 12, 8, 0.88);
       border: 1px solid rgba(255, 130, 67, 0.4);
       border-radius: 14px;
-      padding: 10px;
+      padding: 9px;
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 7px;
       z-index: 10;
     }
     .row {
@@ -83,7 +83,7 @@
       border: 1px solid #6e452d;
       border-radius: 8px;
       color: #fff;
-      padding: 8px 10px;
+      padding: 7px 10px;
       font-size: 13px;
     }
     #buyer-name::placeholder {
@@ -94,8 +94,8 @@
       color: #fff;
       border: none;
       border-radius: 8px;
-      padding: 9px 8px;
-      font-size: 12px;
+      padding: 8px 6px;
+      font-size: 11px;
       font-weight: 700;
       cursor: pointer;
     }
@@ -106,7 +106,7 @@
       flex: 1;
       background: #3a2419;
       border: 1px solid #7a4629;
-      padding: 7px 0;
+      padding: 6px 0;
     }
     .lvl-btn.active {
       background: #ff6b2b;
@@ -127,6 +127,12 @@
       background: #9e1b1b;
       flex: 1;
     }
+    .sound-btn {
+      background: #3a2419;
+      border: 1px solid #7a4629;
+      padding: 7px 10px;
+      white-space: nowrap;
+    }
   </style>
 </head>
 <body>
@@ -136,13 +142,14 @@
       <div id="order-meta">Antrean: 0 | Level dipilih: 3 | Api: 1.0x</div>
     </div>
     <div class="card" id="guide">
-      Komen: 1 Kerupuk+Telur | 2 Ceker+Bakso | 3 Sosis+Enoki | 4 Komplit + Lvl 1-5
+      Komen: 1 Kerupuk | 2 Ceker | 3 Sosis | 4 Makaroni+Cireng | 5 Pangsit | 6 Komplit + Lvl 1-5
     </div>
   </div>
 
   <div id="panel">
     <div class="row">
       <input id="buyer-name" type="text" placeholder="Nama penonton (opsional)" maxlength="20" />
+      <button type="button" id="sound-toggle" class="sound-btn" onclick="toggleSound()">Suara: ON</button>
     </div>
     <div class="row" id="level-row">
       <button type="button" class="lvl-btn" data-lvl="1">Lvl 1</button>
@@ -155,7 +162,9 @@
       <button type="button" onclick="addOrder('1')">1. Kerupuk + Telur</button>
       <button type="button" onclick="addOrder('2')">2. Ceker + Bakso</button>
       <button type="button" onclick="addOrder('3')">3. Sosis + Enoki</button>
-      <button type="button" onclick="addOrder('4')">4. Komplit Prasmanan</button>
+      <button type="button" onclick="addOrder('4')">4. Makaroni + Cireng</button>
+      <button type="button" onclick="addOrder('5')">5. Pangsit + Bakso</button>
+      <button type="button" onclick="addOrder('6')">6. Komplit Spesial</button>
     </div>
     <div class="row">
       <button type="button" class="special-btn" onclick="triggerSpecial()">+ Keju Spesial (Gift)</button>
@@ -178,20 +187,95 @@
     let heatBoost = 1;
     let selectedLevel = 3;
     let currentStatus = 'Siap menerima pesanan!';
+    let soundEnabled = true;
+    let audioCtx = null;
+    let boilGain = null;
+
+    function initAudio() {
+      if (!soundEnabled) return;
+      if (!audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return;
+        audioCtx = new Ctx();
+
+        const bufferSize = audioCtx.sampleRate * 2;
+        const noiseBuffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+        const output = noiseBuffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+          output[i] = (Math.random() * 2 - 1) * 0.4;
+        }
+
+        const noise = audioCtx.createBufferSource();
+        noise.buffer = noiseBuffer;
+        noise.loop = true;
+
+        const filter = audioCtx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.value = 620;
+        filter.Q.value = 1.6;
+
+        boilGain = audioCtx.createGain();
+        boilGain.gain.value = 0.035;
+
+        noise.connect(filter);
+        filter.connect(boilGain);
+        boilGain.connect(audioCtx.destination);
+        noise.start();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+
+    function playPlopSound(pitchScale = 1) {
+      if (!soundEnabled) return;
+      initAudio();
+      if (!audioCtx) return;
+
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(170 * pitchScale, now);
+      osc.frequency.exponentialRampToValueAtTime(420 * pitchScale, now + 0.09);
+      gain.gain.setValueAtTime(0.14, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.15);
+    }
+
+    window.toggleSound = () => {
+      soundEnabled = !soundEnabled;
+      document.getElementById('sound-toggle').textContent = soundEnabled ? 'Suara: ON' : 'Suara: OFF';
+      if (soundEnabled) {
+        initAudio();
+      }
+      if (boilGain && audioCtx) {
+        boilGain.gain.setTargetAtTime(soundEnabled ? 0.035 * heatBoost : 0, audioCtx.currentTime, 0.1);
+      }
+    };
 
     const MENU = {
       '1': { name: 'Kerupuk + Telur', toppings: ['kerupuk', 'telur'] },
       '2': { name: 'Ceker + Bakso', toppings: ['ceker', 'bakso'] },
       '3': { name: 'Sosis + Enoki', toppings: ['sosis', 'enoki'] },
-      '4': { name: 'Komplit Prasmanan', toppings: ['kerupuk', 'telur', 'ceker', 'bakso', 'sosis', 'enoki'] }
+      '4': { name: 'Makaroni + Cireng', toppings: ['makaroni', 'cireng'] },
+      '5': { name: 'Pangsit + Bakso', toppings: ['pangsit', 'bakso'] },
+      '6': {
+        name: 'Komplit Spesial',
+        toppings: ['kerupuk', 'telur', 'ceker', 'bakso', 'sosis', 'enoki', 'makaroni', 'cireng', 'pangsit']
+      }
     };
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x2a1b14);
 
-    const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 100);
-    camera.position.set(0, 5.4, 7.2);
-    camera.lookAt(0, -0.25, 0);
+    const camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.1, 100);
+    camera.position.set(0, 4.9, 5.8);
+    camera.lookAt(0, 0.25, 0);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -199,7 +283,7 @@
     document.body.appendChild(renderer.domElement);
 
     scene.add(new THREE.AmbientLight(0xffe6cc, 0.95));
-    const keyLight = new THREE.DirectionalLight(0xffffff, 1.3);
+    const keyLight = new THREE.DirectionalLight(0xffffff, 1.35);
     keyLight.position.set(4, 8, 5);
     scene.add(keyLight);
 
@@ -211,103 +295,27 @@
     scene.add(table);
 
     const wok = new THREE.Mesh(
-      new THREE.CylinderGeometry(2.1, 1.35, 0.9, 32, 1, true),
+      new THREE.CylinderGeometry(2.35, 1.5, 0.95, 32, 1, true),
       new THREE.MeshStandardMaterial({ color: 0x262626, metalness: 0.7, roughness: 0.35, side: THREE.DoubleSide })
     );
-    wok.position.y = 0.45;
+    wok.position.y = 0.48;
     scene.add(wok);
 
     const brothMat = new THREE.MeshStandardMaterial({ color: 0xc93b1a, roughness: 0.25 });
-    const broth = new THREE.Mesh(new THREE.CylinderGeometry(1.85, 1.85, 0.12, 32), brothMat);
-    broth.position.y = 0.55;
+    const broth = new THREE.Mesh(new THREE.CylinderGeometry(2.08, 2.08, 0.12, 32), brothMat);
+    broth.position.y = 0.56;
     scene.add(broth);
 
-    const activeToppings = new THREE.Group();
-    scene.add(activeToppings);
-
-    const TOPPING_STYLE = {
-      kerupuk: { color: 0xf4a261, geo: new THREE.TorusGeometry(0.18, 0.06, 8, 16) },
-      telur: { color: 0xfff3b0, geo: new THREE.SphereGeometry(0.22, 12, 12) },
-      ceker: { color: 0xe9c46a, geo: new THREE.CapsuleGeometry(0.1, 0.32, 4, 8) },
-      bakso: { color: 0x8d7b68, geo: new THREE.SphereGeometry(0.2, 14, 14) },
-      sosis: { color: 0xb5382a, geo: new THREE.CylinderGeometry(0.11, 0.11, 0.42, 12) },
-      enoki: { color: 0xfaf3dd, geo: new THREE.CylinderGeometry(0.05, 0.08, 0.45, 8) },
-      keju: { color: 0xffd166, geo: new THREE.BoxGeometry(0.34, 0.08, 0.34) }
-    };
-
-    const BROTH_COLORS = [0xe07a38, 0xd95b26, 0xc93b1a, 0xa82012, 0x7d0d08];
-
-    function spawnTopping(type) {
-      const cfg = TOPPING_STYLE[type] || TOPPING_STYLE.kerupuk;
-      const mesh = new THREE.Mesh(
-        cfg.geo,
-        new THREE.MeshStandardMaterial({ color: cfg.color, roughness: 0.4 })
-      );
-      const angle = Math.random() * Math.PI * 2;
-      const radius = Math.random() * 1.25;
-      mesh.position.set(Math.cos(angle) * radius, 2.5 + Math.random(), Math.sin(angle) * radius);
-      mesh.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
-      mesh.userData.targetY = 0.66;
-      activeToppings.add(mesh);
-    }
-
-    function updateHud(title) {
-      if (title) currentStatus = title;
-      document.getElementById('order-title').textContent = currentStatus;
-      document.getElementById('order-meta').textContent =
-        `Antrean: ${queue.length} | Level dipilih: ${selectedLevel} | Api: ${heatBoost.toFixed(1)}x`;
-    }
-
-    function getBuyerName(fallback) {
-      const input = document.getElementById('buyer-name');
-      const cleaned = input.value.trim();
-      input.value = '';
-      return cleaned || fallback;
-    }
-
-    function processQueue() {
-      if (cooking || queue.length === 0) return;
-      cooking = true;
-      const order = queue.shift();
-      brothMat.color.setHex(BROTH_COLORS[Math.min(Math.max(order.level - 1, 0), 4)]);
-      updateHud(`Memasak ${order.item} (Lvl ${order.level}) - ${order.nickname}`);
-
-      while (activeToppings.children.length > 0) {
-        activeToppings.remove(activeToppings.children[0]);
-      }
-
-      order.toppings.forEach((item, idx) => {
-        setTimeout(() => spawnTopping(item), idx * 230);
-      });
-
-      const durationMs = Math.max(1800, 4500 / heatBoost);
-      setTimeout(() => {
-        cooking = false;
-        heatBoost = 1;
-        updateHud(queue.length ? 'Menyiapkan pesanan berikutnya...' : 'Siap menerima pesanan!');
-        processQueue();
-      }, durationMs);
-    }
-
-    document.querySelectorAll('.lvl-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        selectedLevel = Number(btn.dataset.lvl);
-        document.querySelectorAll('.lvl-btn').forEach((el) => el.classList.remove('active'));
-        btn.classList.add('active');
-        updateHud();
-      });
-    });
-
-    window.addOrder = (menuKey) => {
-      const selected = MENU[menuKey];
-      if (!selected) return;
-      queue.push({
-        nickname: getBuyerName('Penonton'),
-        item: selected.name,
-        toppings: selected.toppings,
-        level: selectedLevel
-      });
-      updateHud();
-      processQueue();
-    };
+    const labelCanvas = document.createElement('canvas');
+    labelCanvas.width = 512;
+    labelCanvas.height = 128;
+    const labelCtx = labelCanvas.getContext('2d');
+    const labelTexture = new THREE.CanvasTexture(labelCanvas);
+    const labelSprite = new THREE.Sprite(
+      new THREE.SpriteMaterial({ map: labelTexture, transparent: true, depthTest: false })
+    );
+    labelSprite.position.set(0, 1.95, 0);
+    labelSprite.scale.set(3.4, 0.85, 1);
+    labelSprite.visible = false;
+    scene.add(labelSprite);
 
