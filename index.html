@@ -172,150 +172,137 @@
     </div>
   </div>
 
-  <script type="module">
-    window.addEventListener('error', (e) => {
+  <script src="https://cloudflare.com"></script>
+  <script>
+    window.addEventListener('error', function (e) {
       document.getElementById('order-title').textContent = 'Error: ' + e.message;
     });
-    window.addEventListener('unhandledrejection', (e) => {
-      document.getElementById('order-title').textContent = 'Error: ' + (e.reason?.message || e.reason);
-    });
 
-    import * as THREE from 'https://jsdelivr.net';
+    if (typeof THREE === 'undefined') {
+      document.getElementById('order-title').textContent = 'Three.js gagal dimuat, cek koneksi internet.';
+    } else {
+      var queue = [];
+      var cooking = false;
+      var heatBoost = 1;
+      var selectedLevel = 3;
+      var currentStatus = 'Siap menerima pesanan!';
+      var soundEnabled = true;
+      var audioCtx = null;
+      var boilGain = null;
 
-    const queue = [];
-    let cooking = false;
-    let heatBoost = 1;
-    let selectedLevel = 3;
-    let currentStatus = 'Siap menerima pesanan!';
-    let soundEnabled = true;
-    let audioCtx = null;
-    let boilGain = null;
+      function initAudio() {
+        if (!soundEnabled) return;
+        if (!audioCtx) {
+          var Ctx = window.AudioContext || window.webkitAudioContext;
+          if (!Ctx) return;
+          audioCtx = new Ctx();
+          var bufferSize = audioCtx.sampleRate * 2;
+          var noiseBuffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+          var output = noiseBuffer.getChannelData(0);
+          for (var i = 0; i < bufferSize; i++) {
+            output[i] = (Math.random() * 2 - 1) * 0.4;
+          }
+          var noise = audioCtx.createBufferSource();
+          noise.buffer = noiseBuffer;
+          noise.loop = true;
 
-    function initAudio() {
-      if (!soundEnabled) return;
-      if (!audioCtx) {
-        const Ctx = window.AudioContext || window.webkitAudioContext;
-        if (!Ctx) return;
-        audioCtx = new Ctx();
+          var filter = audioCtx.createBiquadFilter();
+          filter.type = 'bandpass';
+          filter.frequency.value = 620;
+          filter.Q.value = 1.6;
 
-        const bufferSize = audioCtx.sampleRate * 2;
-        const noiseBuffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
-        const output = noiseBuffer.getChannelData(0);
-        for (let i = 0; i < bufferSize; i++) {
-          output[i] = (Math.random() * 2 - 1) * 0.4;
+          boilGain = audioCtx.createGain();
+          boilGain.gain.value = 0.035;
+
+          noise.connect(filter);
+          filter.connect(boilGain);
+          boilGain.connect(audioCtx.destination);
+          noise.start();
         }
-
-        const noise = audioCtx.createBufferSource();
-        noise.buffer = noiseBuffer;
-        noise.loop = true;
-
-        const filter = audioCtx.createBiquadFilter();
-        filter.type = 'bandpass';
-        filter.frequency.value = 620;
-        filter.Q.value = 1.6;
-
-        boilGain = audioCtx.createGain();
-        boilGain.gain.value = 0.035;
-
-        noise.connect(filter);
-        filter.connect(boilGain);
-        boilGain.connect(audioCtx.destination);
-        noise.start();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
       }
-      if (audioCtx.state === 'suspended') {
-        audioCtx.resume();
-      }
-    }
 
-    function playPlopSound(pitchScale = 1) {
-      if (!soundEnabled) return;
-      initAudio();
-      if (!audioCtx) return;
-
-      const now = audioCtx.currentTime;
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(170 * pitchScale, now);
-      osc.frequency.exponentialRampToValueAtTime(420 * pitchScale, now + 0.09);
-      gain.gain.setValueAtTime(0.14, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
-
-      osc.connect(gain);
-      gain.connect(audioCtx.destination);
-      osc.start(now);
-      osc.stop(now + 0.15);
-    }
-
-    window.toggleSound = () => {
-      soundEnabled = !soundEnabled;
-      document.getElementById('sound-toggle').textContent = soundEnabled ? 'Suara: ON' : 'Suara: OFF';
-      if (soundEnabled) {
+      function playPlopSound(pitchScale) {
+        if (!soundEnabled) return;
         initAudio();
+        if (!audioCtx) return;
+        var now = audioCtx.currentTime;
+        var osc = audioCtx.createOscillator();
+        var gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(170 * pitchScale, now);
+        osc.frequency.exponentialRampToValueAtTime(420 * pitchScale, now + 0.09);
+        gain.gain.setValueAtTime(0.14, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.15);
       }
-      if (boilGain && audioCtx) {
-        boilGain.gain.setTargetAtTime(soundEnabled ? 0.035 * heatBoost : 0, audioCtx.currentTime, 0.1);
-      }
-    };
 
-    const MENU = {
-      '1': { name: 'Kerupuk + Telur', toppings: ['kerupuk', 'telur'] },
-      '2': { name: 'Ceker + Bakso', toppings: ['ceker', 'bakso'] },
-      '3': { name: 'Sosis + Enoki', toppings: ['sosis', 'enoki'] },
-      '4': { name: 'Makaroni + Cireng', toppings: ['makaroni', 'cireng'] },
-      '5': { name: 'Pangsit + Bakso', toppings: ['pangsit', 'bakso'] },
-      '6': {
-        name: 'Komplit Spesial',
-        toppings: ['kerupuk', 'telur', 'ceker', 'bakso', 'sosis', 'enoki', 'makaroni', 'cireng', 'pangsit']
-      }
-    };
+      window.toggleSound = function () {
+        soundEnabled = !soundEnabled;
+        document.getElementById('sound-toggle').textContent = soundEnabled ? 'Suara: ON' : 'Suara: OFF';
+        if (soundEnabled) initAudio();
+        if (boilGain && audioCtx) {
+          boilGain.gain.setTargetAtTime(soundEnabled ? 0.035 * heatBoost : 0, audioCtx.currentTime, 0.1);
+        }
+      };
 
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x2a1b14);
+      var MENU = {
+        '1': { name: 'Kerupuk + Telur', toppings: ['kerupuk', 'telur'] },
+        '2': { name: 'Ceker + Bakso', toppings: ['ceker', 'bakso'] },
+        '3': { name: 'Sosis + Enoki', toppings: ['sosis', 'enoki'] },
+        '4': { name: 'Makaroni + Cireng', toppings: ['makaroni', 'cireng'] },
+        '5': { name: 'Pangsit + Bakso', toppings: ['pangsit', 'bakso'] },
+        '6': {
+          name: 'Komplit Spesial',
+          toppings: ['kerupuk', 'telur', 'ceker', 'bakso', 'sosis', 'enoki', 'makaroni', 'cireng', 'pangsit']
+        }
+      };
 
-    const camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.1, 100);
-    camera.position.set(0, 4.9, 5.8);
-    camera.lookAt(0, 0.25, 0);
+      var scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x2a1b14);
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.setSize(window.innerWidth, window.innerHeight);
-    document.body.appendChild(renderer.domElement);
+      var camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.1, 100);
+      camera.position.set(0, 4.9, 5.8);
+      camera.lookAt(0, 0.25, 0);
 
-    scene.add(new THREE.AmbientLight(0xffe6cc, 0.95));
-    const keyLight = new THREE.DirectionalLight(0xffffff, 1.35);
-    keyLight.position.set(4, 8, 5);
-    scene.add(keyLight);
+      var renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      document.body.appendChild(renderer.domElement);
 
-    const table = new THREE.Mesh(
-      new THREE.BoxGeometry(10, 0.5, 7),
-      new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.8 })
-    );
-    table.position.y = -0.25;
-    scene.add(table);
+      scene.add(new THREE.AmbientLight(0xffe6cc, 0.95));
+      var keyLight = new THREE.DirectionalLight(0xffffff, 1.35);
+      keyLight.position.set(4, 8, 5);
+      scene.add(keyLight);
 
-    const wok = new THREE.Mesh(
-      new THREE.CylinderGeometry(2.35, 1.5, 0.95, 32, 1, true),
-      new THREE.MeshStandardMaterial({ color: 0x262626, metalness: 0.7, roughness: 0.35, side: THREE.DoubleSide })
-    );
-    wok.position.y = 0.48;
-    scene.add(wok);
+      var table = new THREE.Mesh(
+        new THREE.BoxGeometry(10, 0.5, 7),
+        new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.8 })
+      );
+      table.position.y = -0.25;
+      scene.add(table);
 
-    const brothMat = new THREE.MeshStandardMaterial({ color: 0xc93b1a, roughness: 0.25 });
-    const broth = new THREE.Mesh(new THREE.CylinderGeometry(2.08, 2.08, 0.12, 32), brothMat);
-    broth.position.y = 0.56;
-    scene.add(broth);
+      var wok = new THREE.Mesh(
+        new THREE.CylinderGeometry(2.35, 1.5, 0.95, 32, 1, true),
+        new THREE.MeshStandardMaterial({ color: 0x262626, metalness: 0.7, roughness: 0.35, side: THREE.DoubleSide })
+      );
+      wok.position.y = 0.48;
+      scene.add(wok);
 
-    const labelCanvas = document.createElement('canvas');
-    labelCanvas.width = 512;
-    labelCanvas.height = 128;
-    const labelCtx = labelCanvas.getContext('2d');
-    const labelTexture = new THREE.CanvasTexture(labelCanvas);
-    const labelSprite = new THREE.Sprite(
-      new THREE.SpriteMaterial({ map: labelTexture, transparent: true, depthTest: false })
-    );
-    labelSprite.position.set(0, 1.95, 0);
-    labelSprite.scale.set(3.4, 0.85, 1);
-    labelSprite.visible = false;
-    scene.add(labelSprite);
+      var brothMat = new THREE.MeshStandardMaterial({ color: 0xc93b1a, roughness: 0.25 });
+      var broth = new THREE.Mesh(new THREE.CylinderGeometry(2.08, 2.08, 0.12, 32), brothMat);
+      broth.position.y = 0.56;
+      scene.add(broth);
 
+      var labelCanvas = document.createElement('canvas');
+      labelCanvas.width = 512;
+      labelCanvas.height = 128;
+      var labelCtx = labelCanvas.getContext('2d');
+      var labelTexture = new THREE.CanvasTexture(labelCanvas);
+      var labelSprite = new THREE.Sprite(
+        new THREE.SpriteMaterial({ map: labelTexture, transparent: true, depthTest: false })
+      );
+      labelSprite.position.set(0, 1.95, 0);
