@@ -22,6 +22,12 @@
       overflow: hidden;
       touch-action: manipulation;
     }
+    canvas {
+      position: fixed;
+      inset: 0;
+      display: block;
+      z-index: 1;
+    }
     #hud {
       position: fixed;
       top: 12px;
@@ -34,7 +40,7 @@
       z-index: 10;
     }
     .card {
-      background: rgba(20, 12, 8, 0.8);
+      background: rgba(20, 12, 8, 0.82);
       border: 1px solid rgba(255, 130, 67, 0.45);
       border-radius: 12px;
       padding: 9px 12px;
@@ -158,7 +164,14 @@
   </div>
 
   <script type="module">
-    import * as THREE from 'https://unpkg.com';
+    window.addEventListener('error', (e) => {
+      document.getElementById('order-title').textContent = 'Error: ' + e.message;
+    });
+    window.addEventListener('unhandledrejection', (e) => {
+      document.getElementById('order-title').textContent = 'Error: ' + (e.reason?.message || e.reason);
+    });
+
+    import * as THREE from 'https://jsdelivr.net';
 
     const queue = [];
     let cooking = false;
@@ -177,8 +190,8 @@
     scene.background = new THREE.Color(0x2a1b14);
 
     const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 100);
-    camera.position.set(0, 5.4, 6.8);
-    camera.lookAt(0, -0.35, 0);
+    camera.position.set(0, 5.4, 7.2);
+    camera.lookAt(0, -0.25, 0);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -298,15 +311,3 @@
       processQueue();
     };
 
-    window.triggerSpecial = () => {
-      const nickname = getBuyerName('Sultan');
-      for (let i = 0; i < 4; i++) spawnTopping('keju');
-      updateHud(`Tambahan keju spesial dari ${nickname}`);
-    };
-
-    window.boostStove = () => {
-      heatBoost = Math.min(3.0, heatBoost + 0.3);
-      updateHud();
-    };
-
-    window.addEventListener('resize', () => {
